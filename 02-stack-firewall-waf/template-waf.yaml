@@ -1,0 +1,55 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Stack (Firewall) para o Desafio DIO. Cria um Web Application Firewall (WAF)
+  com regras gerenciadas pela AWS para bloquear ataques comuns (XSS, SQLi).
+
+Resources:
+  # 1. O Firewall de Aplicação Web (WAF)
+  WAFWebACL:
+    Type: AWS::WAFv2::WebACL
+    Properties:
+      # <<< ESTE É O NOME DO WAF >>>
+      Name: waf-desafio-dio
+      Description: WAF para bloquear ataques comuns no desafio DIO
+      Scope: REGIONAL # Use REGIONAL para ALBs ou APIGW. Use CLOUDFRONT para CloudFront.
+      DefaultAction:
+        Allow: {} # Ação padrão: permite passar (o que não for bloqueado pelas regras)
+      VisibilityConfig:
+        CloudWatchMetricsEnabled: true
+        MetricName: waf-desafio-dio-metric
+        SampledRequestsEnabled: true
+      Rules:
+        # Regra 1: Regras Gerenciadas pela AWS (Bloqueia XSS, SQLi, etc.)
+        - Name: AWS-Managed-Rules-Common
+          Priority: 1
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesCommonRuleSet
+          OverrideAction:
+            None: {}
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: aws-common-rules
+            SampledRequestsEnabled: true
+        
+        # Regra 2: Bloqueia IPs conhecidos por serem "ruins"
+        - Name: AWS-Managed-Rules-AmazonIpReputation
+          Priority: 2
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesAmazonIpReputationList
+          OverrideAction:
+            None: {}
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: aws-ip-reputation
+            SampledRequestsEnabled: true
+
+Outputs:
+  WebACLARN:
+    Description: ARN (Amazon Resource Name) do WAF criado
+    Value: !GetAtt WAFWebACL.Arn
+    Export:
+      Name: WAF-Desafio-DIO-ARN

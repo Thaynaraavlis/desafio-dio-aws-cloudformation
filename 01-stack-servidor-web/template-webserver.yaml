@@ -1,0 +1,72 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Stack para o Desafio DIO. Cria um servidor web EC2 com Apache
+  e um Security Group (Firewall) que libera as portas 80 e 22.
+
+Parameters:
+  KeyName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Description: Nome do seu par de chaves EC2 (Key Pair) para acesso SSH.
+  
+  MyIP:
+    Type: String
+    Description: Seu endereço IP (para liberar acesso SSH). Ex: 177.85.10.1/32
+    AllowedPattern: '(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})/32'
+    ConstraintDescription: 'Deve ser um IP valido no formato x.x.x.x/32'
+
+Mappings:
+  RegionMap:
+    us-east-1:
+      AMI: "ami-0c7217cdde317cf01" # Amazon Linux 2 AMI (HVM) - us-east-1
+    sa-east-1:
+      AMI: "ami-03c6e5d28b1228f24" # Amazon Linux 2 AMI (HVM) - sa-east-1
+
+Resources:
+  # 1. O Firewall da Instância (Security Group)
+  WebServerSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: "Firewall (SG) para o servidor web do Desafio DIO"
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: !Ref MyIP
+      Tags:
+        # ESTE É O NOME DO SECURITY GROUP
+        - Key: Name
+          Value: sg-servidor-web-dio
+
+  # 2. A Instância (Servidor EC2)
+  WebServerInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: t2.micro
+      ImageId: !FindInMap [RegionMap, !Ref "AWS::Region", AMI]
+      KeyName: !Ref KeyName
+      SecurityGroupIds:
+        - !Ref WebServerSecurityGroup
+      UserData: !Base64 |
+        #!/bin/bash
+        yum update -y
+        yum install -y httpd
+        systemctl start httpd
+        systemctl enable httpd
+        echo "<html><h1>Stack CloudFormation - Desafio DIO</h1><p>Minha infraestrutura como codigo!</p></html>" > /var/www/html/index.html
+      Tags:
+        # <<< MUDANÇA AQUI >>>
+        # ESTE É O NOME DA INSTÂNCIA EC2 (O NOME QUE APARECE NO CONSOLE)
+        - Key: Name
+          Value: servidor-web-desafio-dio
+
+Outputs:
+  WebsiteURL:
+    Description: URL do servidor web
+    Value: !Sub "http://${WebServerInstance.PublicDnsName}"
+  PublicIP:
+    Description: IP Publico da instancia
+    Value: !GetAtt WebServerInstance.PublicIp

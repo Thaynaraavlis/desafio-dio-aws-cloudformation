@@ -1,0 +1,10 @@
+# Ignorar arquivos de sistema
+.DS_Store
+Thumbs.db
+
+# Ignorar arquivos de configuração local
+*.local
+.env
+
+# Ignorar logs
+*.log
